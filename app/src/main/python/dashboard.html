@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZX24 | Live Control</title>
+<style>
+:root{color-scheme:dark;--bg:#050807;--panel:#0a1513;--line:#145d4d;--cyan:#25d9c1;--green:#32e6a5;--gold:#e9bd4d;--muted:#829b94}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#10372e 0,#050807 55%);color:#e5f4ef;font:14px ui-monospace,SFMono-Regular,Consolas,monospace}
+.wrap{max-width:980px;margin:auto;padding:20px}.brand{border:1px solid var(--green);padding:15px;text-align:center;margin-bottom:18px;box-shadow:0 0 18px #0b4b3b55}
+.brand b{display:block;color:var(--green);font-size:24px;letter-spacing:5px}.brand small{color:var(--muted);letter-spacing:2px}
+.panel{background:#07100e;border:1px solid var(--line);padding:17px;margin:14px 0;box-shadow:0 8px 30px #0007}.heading{color:var(--cyan);font-weight:bold;margin:0 0 14px;letter-spacing:1px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.mode{border:1px solid #244c42;padding:13px;background:#0a1714;cursor:pointer;border-radius:5px;min-height:85px}.mode input{accent-color:var(--green)}.mode:has(input:checked){border-color:var(--green);background:#0b2921;box-shadow:inset 0 0 0 1px #1aa982}
+.mode strong{display:block;color:var(--green);margin:7px 0}.mode span{color:var(--muted);font-size:12px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}
+input[type=text],select{width:100%;background:#050c0a;border:1px solid #245748;color:#e5f4ef;padding:12px;border-radius:4px;font:inherit}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}button{border:1px solid var(--green);background:#0e4939;color:#eafff8;padding:12px 18px;font:inherit;font-weight:bold;cursor:pointer;border-radius:4px}button:disabled{opacity:.45;cursor:not-allowed}.stop{border-color:#a84b4b;background:#391616;color:#ffdada}
+.status{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}.led{color:var(--green)}
+.progress{height:8px;background:#16251f;margin-top:12px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,#17a98b,#49f0a7);transition:width .25s}
+.logbox{height:340px;overflow:auto;background:#020504;border:1px solid #1b5748;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.65}.log{color:#c4d6cf}.time{color:#6b9185}.err{color:#ff7777}.warn{color:#edc66a}.ok{color:#45e5ad}
+.note{color:var(--muted);font-size:12px;line-height:1.5}.pill{color:var(--green);border:1px solid #1c705b;padding:4px 8px}
+@media(max-width:650px){.wrap{padding:12px}.modes{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.logbox{height:300px}.brand b{font-size:20px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="brand"><b>ZX24</b><small>BR RANK GLORY · WEB CONTROL CENTER</small></header>
+<section class="panel">
+<h2 class="heading">[ 01 · LAUNCH MODE ]</h2>
+<div class="modes">
+<label class="mode"><input type="radio" name="mode" value="1" checked><strong>◆ 1 · CREATE 4</strong><span>Verified accounts · 1 BR Squad</span></label>
+<label class="mode"><input type="radio" name="mode" value="2"><strong>◆ 2 · CREATE 8</strong><span>Verified accounts · 2 BR Squads</span></label>
+<label class="mode"><input type="radio" name="mode" value="3"><strong>◆ 3 · LOAD EXISTING</strong><span>Use valid UID/password from accounts.json</span></label>
+</div>
+</section>
+<section class="panel">
+<h2 class="heading">[ 02 · SERVER & GUILD ]</h2>
+<div class="fields">
+<div><label for="region">SERVER REGION</label><select id="region"><option value="BD">Bangladesh · BD Server</option><option value="IND">India · IND Server</option></select></div>
+<div><label for="guild">GUILD ID · OPTIONAL</label><input id="guild" type="text" inputmode="numeric" placeholder="Enter numeric Guild ID or leave blank"></div>
+</div>
+<div class="actions"><button id="start">▶ START LAUNCH</button><button id="stop" class="stop">■ STOP BOTS</button><span id="message" class="note" style="align-self:center">Ready · choose launch mode</span></div>
+</section>
+<section class="panel">
+<div class="status"><span>● LIVE BACKEND LOGS</span><span id="state" class="led">CONNECTING…</span><span id="counts">Workers: 0 · Accounts: 0</span></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<p class="note" id="stage">Waiting for launch command…</p>
+<div class="logbox" id="logs" aria-live="polite">[SYSTEM] Connecting to ZX24 backend…</div>
+<div class="actions"><button class="ghost" id="clear">CLEAR DISPLAY</button><button class="ghost" id="refresh">REFRESH STATUS</button></div>
+</section>
+<p class="note" style="text-align:center">ZX24 BR Rank Glory · Live status is polled from the Python backend. Keep this page open to watch progress.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let cursor=0, poller=null;
+function addLog(x){const el=$('logs'),row=document.createElement('div'),t=document.createElement('span'),msg=document.createElement('span');t.className='time';t.textContent='['+(x.time||new Date(x.t*1000).toLocaleTimeString())+'] ';msg.textContent=x.message||'';let s=(x.message||'').toLowerCase();msg.className=s.includes('error')||s.includes('failed')?'err':s.includes('warning')?'warn':s.includes('success')||s.includes('verified')?'ok':'log';row.append(t,msg);el.append(row);el.scrollTop=el.scrollHeight}
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});let d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||'Backend request failed');return d}
+async function poll(){try{let d=await api('/api/web/logs?after='+encodeURIComponent(cursor));(d.logs||[]).forEach(x=>{addLog(x);cursor=Math.max(cursor,Number(x.t)||0)});$('state').textContent=d.creating?'● LAUNCHING':d.workers?'● BOTS ONLINE':'● BACKEND ONLINE';$('counts').textContent='Workers: '+d.workers+' · Accounts: '+d.accounts;let m=d.meta||{};$('stage').textContent=m.stage_text||'Idle';let total=Number(m.total)||0,done=Number(m.done)||0;$('bar').style.width=(total?Math.min(100,done/total*100):d.workers?100:0)+'%';}catch(e){$('state').textContent='● BACKEND OFFLINE';$('stage').textContent=e.message}}
+$('start').onclick=async()=>{let mode=document.querySelector('input[name=mode]:checked').value;let region=$('region').value;let clan_id=$('guild').value.trim();$('start').disabled=true;$('message').textContent='Starting…';try{let d=await api('/api/web/launch',{method:'POST',body:JSON.stringify({mode,region,clan_id})});$('message').textContent=d.message||'Launch started';$('logs').innerHTML='';cursor=0;await poll()}catch(e){$('message').textContent=e.message;addLog({time:new Date().toLocaleTimeString(),message:'[ERROR] '+e.message})}finally{$('start').disabled=false}};
+$('stop').onclick=async()=>{if(!confirm('Stop all running bots?'))return;try{let d=await api('/api/web/stop',{method:'POST',body:'{}'});$('message').textContent='Stop requested · '+d.stopped+' worker(s)';await poll()}catch(e){$('message').textContent=e.message}};
+$('clear').onclick=()=>$('logs').innerHTML='';$('refresh').onclick=poll;poll();poller=setInterval(poll,1200);
+</script></body></html>
